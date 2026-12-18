@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conjecture Triage (demo)</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#0e0f13; --card:#171920; --line:#2a2d37; --text:#e9e7e0; --muted:#9a9ca6; --gold:#d9b25c; --gold-soft:rgba(217,178,92,.12); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1240px; margin:0 auto; padding:20px; }
+  header { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
+  h1 { margin:0; font-size:26px; color:var(--gold); }
+  .badge { border:1px solid var(--gold); color:var(--gold); background:var(--gold-soft); border-radius:99px; padding:3px 12px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+  .intro { color:var(--muted); margin:6px 0 16px; }
+  .layout { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:20px; align-items:start; }
+  h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  .claim { padding:10px 14px; margin-bottom:10px; }
+  .claim h3 { margin:0 0 6px; font-size:15px; }
+  .fields { display:grid; grid-template-columns:1fr 1fr 120px; gap:14px; }
+  label { display:block; font-size:12px; color:var(--muted); }
+  label output { color:var(--gold); font-weight:700; }
+  input[type=range] { width:100%; accent-color:var(--gold); margin:6px 0 0; }
+  input[type=number] { width:100%; margin-top:2px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
+  input:focus-visible, button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  input[aria-invalid=true] { border-color:#e07a6a; }
+  aside { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; }
+  .controls { padding:14px; margin-bottom:12px; }
+  .row { display:flex; gap:12px; align-items:flex-end; }
+  .row label { flex:1; }
+  button { background:var(--gold); color:#171204; border:0; border-radius:7px; padding:9px 18px; font:inherit; font-weight:700; cursor:pointer; white-space:nowrap; }
+  button:hover { filter:brightness(1.08); }
+  .formula { margin:10px 0 0; font-size:12px; color:var(--muted); }
+  .msg { margin:8px 0 0; color:#f0a293; font-size:13px; }
+  .msg:empty { display:none; }
+  .totals { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .totals div { padding:8px 12px; }
+  .totals span { display:block; font-size:12px; color:var(--muted); }
+  .totals strong { font-size:20px; color:var(--gold); }
+  ol { list-style:none; margin:0; padding:0; }
+  .result { display:grid; grid-template-columns:26px minmax(0,1fr) auto; gap:8px; align-items:center; padding:7px 12px; margin-bottom:6px; }
+  .result.funded { border-color:var(--gold); background:var(--gold-soft); }
+  .result.unfunded { border-style:dashed; color:var(--muted); }
+  .rank { font-weight:700; }
+  .name { font-size:14px; }
+  .meta { font-size:12px; color:var(--muted); }
+  .tag { font-size:11px; font-weight:800; letter-spacing:.06em; border-radius:5px; padding:3px 8px; border:1px solid var(--line); }
+  .funded .tag { background:var(--gold); border-color:var(--gold); color:#171204; }
+  .stale { opacity:.45; }
+  @media (max-width:860px) {
+    .layout { grid-template-columns:minmax(0,1fr); }
+    aside { position:static; max-height:none; overflow:visible; }
+  }
+  @media (max-width:520px) {
+    main { padding:14px; }
+    .fields { grid-template-columns:1fr 1fr; }
+    .fields label:last-child { grid-column:1 / -1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Conjecture Triage</h1>
+    <span class="badge">Demo data only</span>
+  </header>
+  <p class="intro">Generating claims is cheap; lab validation is expensive. Rank before you spend. Every claim and number here is invented.</p>
+
+  <div class="layout">
+    <section aria-labelledby="claimsTitle">
+      <h2 id="claimsTitle">8 demo conjectures</h2>
+      <div id="claims"></div>
+    </section>
+
+    <aside aria-label="Budget and ranking">
+      <div class="card controls">
+        <div class="row">
+          <label for="budget">Budget (thousands of demo dollars)
+            <input type="number" id="budget" value="360" min="0" step="10">
+          </label>
+          <button type="button" id="rank">Rank and fund</button>
+        </div>
+        <p class="formula">score = evidence × novelty ÷ cost (in $k). Funded in score order; the first claim that does not fit ends funding.</p>
+        <p class="msg" id="msg" role="alert"></p>
+      </div>
+      <div id="results" aria-live="polite">
+        <div class="totals">
+          <div class="card"><span>Spent</span><strong id="spent">–</strong></div>
+          <div class="card"><span>Remaining</span><strong id="left">–</strong></div>
+          <div class="card"><span>Funded</span><strong id="count">–</strong></div>
+        </div>
+        <ol id="ranking"></ol>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+// Invented sample data: [name, evidence, novelty, cost in $k]
+const DEMO = [
+  ['Demo claim A: unusual gene pattern',          7, 8, 120],
+  ['Demo claim B: odd protein folding signal',    5, 9, 200],
+  ['Demo claim C: repeatable enzyme shift',       9, 4,  60],
+  ['Demo claim D: surprising cell response',      4, 7,  80],
+  ['Demo claim E: possible new binding site',     6, 6, 150],
+  ['Demo claim F: faint microbe correlation',     3, 8,  40],
+  ['Demo claim G: known pathway, new tissue',     8, 3,  50],
+  ['Demo claim H: bold metabolic hypothesis',     2, 10, 90],
+];
+const $ = id => document.getElementById(id);
+const money = k => '$' + (+k.toFixed(2)).toLocaleString('en-US') + 'k';
+
+$('claims').innerHTML = DEMO.map(([name, ev, nov, cost], i) => `
+  <article class="card claim">
+    <h3>${name}</h3>
+    <div class="fields">
+      <label>Evidence strength: <output id="ev${i}o">${ev}</output>
+        <input type="range" id="ev${i}" min="0" max="10" step="1" value="${ev}"></label>
+      <label>Novelty: <output id="nov${i}o">${nov}</output>
+        <input type="range" id="nov${i}" min="0" max="10" step="1" value="${nov}"></label>
+      <label>Test cost ($k)
+        <input type="number" id="cost${i}" min="1" step="any" value="${cost}"></label>
+    </div>
+  </article>`).join('');
+
+function rankAndFund() {
+  document.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+  const errors = [];
+  const read = (id, valid, error) => {
+    const el = $(id), v = el.value.trim() === '' ? NaN : Number(el.value);
+    if (!valid(v)) { el.setAttribute('aria-invalid', 'true'); errors.push(error); }
+    return v;
+  };
+  const budget = read('budget', v => v >= 0 && isFinite(v), 'Budget must be 0 or more.');
+  const claims = DEMO.map(([name], i) => {
+    const ev = Number($('ev' + i).value), nov = Number($('nov' + i).value);
+    const cost = read('cost' + i, v => v > 0 && isFinite(v), `${name.split(':')[0]}: cost must be above 0.`);
+    return { name, cost, score: ev * nov / cost };
+  });
+  $('msg').textContent = errors.join(' ');
+  if (errors.length) { $('results').classList.add('stale'); return; }
+
+  // Ties: cheaper claim first
+  claims.sort((a, b) => b.score - a.score || a.cost - b.cost);
+  let spent = 0, open = true, count = 0;
+  $('ranking').innerHTML = claims.map((c, i) => {
+    // Strict rank order: once one claim does not fit, nothing below it is funded
+    open = open && spent + c.cost <= budget + 1e-9;
+    if (open) { spent += c.cost; count++; }
+    return `<li class="card result ${open ? 'funded' : 'unfunded'}">
+      <span class="rank">${i + 1}</span>
+      <div><div class="name">${c.name}</div><div class="meta">score ${c.score.toFixed(3)} · cost ${money(c.cost)}</div></div>
+      <span class="tag">${open ? 'FUNDED' : 'UNFUNDED'}</span>
+    </li>`;
+  }).join('');
+  $('spent').textContent = money(spent);
+  $('left').textContent = money(Math.max(0, budget - spent));
+  $('count').textContent = `${count} of ${claims.length}`;
+  $('results').classList.remove('stale');
+}
+
+// Dim old results after an edit until the button is clicked again
+document.addEventListener('input', e => {
+  const out = $(e.target.id + 'o');
+  if (out) out.textContent = e.target.value;
+  if ($('ranking').children.length) $('results').classList.add('stale');
+});
+$('rank').addEventListener('click', rankAndFund);
+</script>
+</body>
+</html>
